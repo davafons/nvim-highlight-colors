@@ -6,8 +6,10 @@ M.hex_0x_regex = "%f[%w_]0x%x%x%x+%f[^%w_]"
 M.hsl_regex = "hsla?[(]+" ..
     string.rep("%s*%d*%.?%d+%%?d?e?g?t?u?r?n?%s*", 3, "[,%s]") .. "[%s,/]?%s*%d*%.?%d*%%?%s*[)]+"
 M.oklch_regex = "oklch%(%s*[%d%.]+%%?%s+[%d%.]+%s+[%d%.]+%s*[/%s]*[%d%.]*%%?%s*%)"
--- Matches: `: 0 69% 69%`
-M.hsl_without_func_regex = ":" .. string.rep("%s*%d*%.?%d+%%?d?e?g?t?u?r?n?%s*", 3, "[,%s]")
+-- Matches: `: 0 69% 69%` - HSL requires % on 2nd (saturation) and 3rd (lightness) values
+M.hsl_without_func_regex = ":" .. "%s*%d+%.?%d*d?e?g?t?u?r?n?%s*[, ]%s*%d+%.?%d*%%+%s*[, ]%s*%d+%.?%d*%%+%s*"
+-- Matches: `: 100% 0 0` - OKLCH has % on 1st (lightness), no % on 2nd (chroma) or 3rd (hue)
+M.oklch_without_func_regex = ":" .. "%s*%d+%.?%d*%%+%s*[, ]%s*%d+%.?%d*%s*[, ]%s*%d+%.?%d*%s*"
 
 M.var_regex = "%-%-[%d%a-_]+"
 M.var_declaration_regex = M.var_regex .. ":%s*" .. M.hex_regex
@@ -85,6 +87,14 @@ end
 ---@return boolean
 function M.is_hsl_without_func_color(color)
     return string.match(color, M.hsl_without_func_regex) ~= nil
+end
+
+--- Checks whether a color is a oklch without function color
+---@param color string
+---@usage is_oklch_without_func_color(": 100% 0.23 0.5") => Returns true
+---@return boolean
+function M.is_oklch_without_func_color(color)
+    return string.match(color, M.oklch_without_func_regex) ~= nil
 end
 
 ---Checks whether a color is a CSS var color

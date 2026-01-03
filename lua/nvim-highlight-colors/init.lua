@@ -20,6 +20,7 @@ local options = {
     enable_hsl = true,
     enable_oklch = true,
     enable_hsl_without_function = true,
+    enable_oklch_without_function = true,
     enable_var_usage = true,
     enable_named_colors = true,
     enable_short_hex = true,
@@ -80,6 +81,10 @@ function M.highlight_colors(min_row, max_row, active_buffer_id)
         HSL_WITHOUT_FUNC = {
             is_enabled = options.enable_hsl_without_function,
             patterns = { color_patterns.hsl_without_func_regex }
+        },
+        OKLCH_WITHOUT_FUNC = {
+            is_enabled = options.enable_oklch_without_function,
+            patterns = { color_patterns.oklch_without_func_regex }
         },
         VAR_USAGE = {
             is_enabled = options.enable_var_usage,

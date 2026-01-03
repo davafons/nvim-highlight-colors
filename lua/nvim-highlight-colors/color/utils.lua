@@ -66,6 +66,21 @@ function M.get_color_value(color, row_offset, custom_colors, enable_short_hex)
         return converters.rgb_to_hex(rgb_table[1], rgb_table[2], rgb_table[3])
     end
 
+    if (patterns.is_oklch_without_func_color(color)) then
+        local oklch_table = M.get_oklch_without_func_values(color)
+        if #oklch_table >= 3 then
+            local l, c, h = oklch_table[1], oklch_table[2], oklch_table[3]
+
+            -- Clamp and normalize values to valid OKLCH ranges
+            l = math.max(0, math.min(1, l))
+            c = math.max(0, c)
+            h = h % 360
+
+            local rgb = converters.oklch_to_rgb(l, c, h)
+            return converters.rgb_to_hex(rgb[1], rgb[2], rgb[3])
+        end
+    end
+
     if (patterns.is_named_color({ M.get_css_named_color_pattern() }, color)) then
         return M.get_css_named_color_value(color)
     end
@@ -152,6 +167,35 @@ function M.get_hsl_without_func_values(color)
     return hsl_table
 end
 
+---Returns the OKLCH values from a custom property OKLCH format (e.g. "75% 0.12 245" or ": 100% 0.23 0.5")
+---@param color string OKLCH color in format "L% C H" or ": L% C H"
+---@usage get_oklch_without_func_values("100% 0.23 0.5") => Returns {1, 0.23, 0.5}
+---@usage get_oklch_without_func_values(": 100% 0.23 0.5") => Returns {1, 0.23, 0.5}
+---@return number[]
+function M.get_oklch_without_func_values(color)
+    local oklch_table = {}
+    -- Remove leading colon and any extra characters before the color values
+    local clean_color = color:gsub("^:%s*", ""):gsub(";%s*$", "")
+    if clean_color then
+        for i, value in ipairs(vim.split(clean_color, "%s+")) do
+            -- Skip empty values and non-numeric entries
+            if value ~= "" and value:match("^%d") then
+                local cleaned_value = value:gsub("%%", "")
+                local num_value = tonumber(cleaned_value)
+                if num_value then
+                    if i == 1 then -- Lightness component (always normalize to 0-1)
+                        -- If already in 0-1 range (like 0.75), use as-is; otherwise divide by 100
+                        table.insert(oklch_table, num_value > 1 and (num_value / 100) or num_value)
+                    else -- Chroma and Hue (use as-is)
+                        table.insert(oklch_table, num_value)
+                    end
+                end
+            end
+        end
+    end
+    return oklch_table
+end
+
 ---Returns the hex value of a CSS color
 ---@param color string
 ---@usage get_css_named_color_value('red') => Returns '#FF0000'
@@ -236,7 +280,8 @@ function M.get_css_var_color(color, row_offset)
         patterns.hex_regex,
         patterns.rgb_regex,
         patterns.hsl_regex,
-        patterns.hsl_without_func_regex:gsub("^:%s*", "")
+        patterns.hsl_without_func_regex:gsub("^:%s*", ""),
+        patterns.oklch_without_func_regex:gsub("^:%s*", "")
     }
     local var_patterns = {}
 
@@ -263,9 +308,14 @@ function M.get_css_var_color(color, row_offset)
         elseif hsl_without_func_color then
             return M.get_color_value(hsl_without_func_color)
         else
-            return M.get_css_named_color_value(
-                string.gsub(var_position[1].value, var_name_regex, "")
-            )
+            local oklch_without_func_color = string.match(var_position[1].value, patterns.oklch_without_func_regex)
+            if oklch_without_func_color then
+                return M.get_color_value(oklch_without_func_color)
+            else
+                return M.get_css_named_color_value(
+                    string.gsub(var_position[1].value, var_name_regex, "")
+                )
+            end
         end
     end
 
